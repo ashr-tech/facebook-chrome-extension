@@ -123,6 +123,40 @@ describe('PageSession', () => {
     assert.equal(session.stats().commentsInMemory, 0);
   });
 
+  it('carries posts, comments and progress to a new page through a snapshot', () => {
+    const source = createSession();
+    const commenter = { id: '600000000000001', name: 'Commenter One', url: 'https://web.facebook.com/commenter.one' };
+    const story = storyNode({
+      postId: '1',
+      creationTime: 1_700_000_000,
+      actor: pageActor,
+      url: `${PAGE.url}/posts/1`,
+      comments: 4,
+      previewComments: [commentNode({ postId: '1', commentId: '81', createdTime: 1_700_000_600, author: commenter, text: 'Hi' })],
+    });
+    const foreign = storyNode({ postId: '2', creationTime: 1_700_000_000, actor: otherPage, url: `${otherPage.url}/posts/2` });
+
+    source.ingestText(JSON.stringify(pageTimelineDocument([story, foreign])));
+
+    const entity = source.findEntity({ kind: RouteKind.PROFILE, key: 'acmestudio' });
+
+    source.markCommentsCollected('1', 5_000);
+
+    const snapshot = JSON.parse(JSON.stringify(source.snapshot(entity)));
+    const target = createSession();
+
+    assert.deepEqual(snapshot.posts.map((post) => post.id), ['1']);
+
+    target.restore(snapshot);
+
+    const restored = target.entityById(entity.id);
+
+    assert.equal(restored.category, 'Company');
+    assert.deepEqual(target.postsFor(restored).map((post) => [post.id, post.commentsCollectedAt]), [['1', 5_000]]);
+    assert.equal(target.commentCountFor('1'), 1);
+    assert.equal(target.stats().responsesParsed, 1);
+  });
+
   it('reports parsing statistics and ignores unrelated responses', () => {
     const session = createSession();
 

@@ -16,6 +16,8 @@ export const PANEL_PORT_NAME = 'fba/panel';
 
 export const AUTO_SCROLL_BATCH_SIZES = Object.freeze([25, 50, 100, 250]);
 
+export const COMMENT_RUN_POST_COUNTS = Object.freeze([5, 10, 25, 50]);
+
 export const MessageType = Object.freeze({
   GET_TAB_STATE: 'fba/get-tab-state',
   TAB_STATE_CHANGED: 'fba/tab-state-changed',
@@ -23,6 +25,12 @@ export const MessageType = Object.freeze({
   STOP_AUTO_SCROLL: 'fba/stop-auto-scroll',
   RESET_COLLECTION: 'fba/reset-collection',
   RECORD_ENTITY: 'fba/record-entity',
+  START_COMMENT_RUN: 'fba/start-comment-run',
+  STOP_COMMENT_RUN: 'fba/stop-comment-run',
+  BEGIN_COMMENT_RUN: 'fba/begin-comment-run',
+  CLAIM_COMMENT_TASK: 'fba/claim-comment-task',
+  FINISH_COMMENT_TASK: 'fba/finish-comment-task',
+  CANCEL_COMMENT_TASK: 'fba/cancel-comment-task',
 });
 
 export const RouteKind = Object.freeze({
@@ -54,6 +62,19 @@ export const PostType = Object.freeze({
   EVENT: 'event',
   POLL: 'poll',
   OTHER: 'other',
+});
+
+export const CommentRunStatus = Object.freeze({
+  RUNNING: 'running',
+  RETURNING: 'returning',
+  FINISHED: 'finished',
+});
+
+export const CommentRunStopReason = Object.freeze({
+  COMPLETED: 'completed',
+  STOPPED: 'stopped',
+  NAVIGATED: 'navigated',
+  STORAGE_FULL: 'storage-full',
 });
 
 export const AutoScrollStopReason = Object.freeze({

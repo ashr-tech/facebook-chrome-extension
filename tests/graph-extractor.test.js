@@ -166,6 +166,7 @@ describe('comment extraction', () => {
         createdAt: 1_700_000_600_000,
         author: commenter,
         text: 'Great news',
+        mentions: [],
         reactions: 1_200,
         replies: 3,
         capturedAt: CONTEXT.capturedAt,
@@ -177,6 +178,7 @@ describe('comment extraction', () => {
         createdAt: 1_700_003_600_000,
         author: pageActor,
         text: '',
+        mentions: [],
         reactions: 0,
         replies: 0,
         capturedAt: CONTEXT.capturedAt,
@@ -194,6 +196,19 @@ describe('comment extraction', () => {
     assert.equal(comments.length, 1);
     assert.equal(comments[0].comment.postId, '61');
     assert.equal(comments[0].comment.reactions, 5);
+  });
+
+  it('reads the names of people and pages tagged in a comment', () => {
+    const node = commentNode({ postId: '61', commentId: '9004', createdTime: 1_700_000_000, author: commenter, text: 'Rina Saputra look at this, Acme Studio too' });
+    node.body.ranges = [
+      { offset: 0, length: 12, entity: { __typename: 'User', id: '1' } },
+      { offset: 27, length: 11, entity: { __typename: 'Page', id: '2' } },
+      { offset: 13, length: 4, entity: { __typename: 'Hashtag' } },
+    ];
+
+    const [record] = recordsOf(GraphRecordKind.COMMENT, extractGraphRecords(commentPaginationResponse([node]), CONTEXT));
+
+    assert.deepEqual(record.comment.mentions, ['Rina Saputra', 'Acme Studio']);
   });
 
   it('accepts only comment ids that name a post and a comment', () => {

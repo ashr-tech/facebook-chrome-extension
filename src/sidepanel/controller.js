@@ -1,13 +1,16 @@
 import { buildReport } from '../shared/analytics/report-builder.js';
-import { MessageType, RouteKind } from '../shared/constants.js';
+import { selectCommentTargets } from '../shared/collection/comment-targets.js';
+import { CommentRunStatus, MessageType, RouteKind } from '../shared/constants.js';
+import { CommentRunStore, commentRunKeyFor, isCommentRunActive } from '../shared/storage/comment-run-store.js';
 import { HistoryStore, historyKeyFor } from '../shared/storage/history-store.js';
 import { chartRegistry } from './charts/chart-registry.js';
 import { tooltip } from './charts/tooltip.js';
 import { PreferencesStore, ViewKey } from './services/preferences-store.js';
-import { exportPostsCsv, exportReportJson } from './services/report-export.js';
+import { exportCommentsCsv, exportPostsCsv, exportReportJson } from './services/report-export.js';
 import { TabBridge, isFacebookUrl } from './services/tab-bridge.js';
 import { captureFocus, h, replaceContent, restoreFocus } from './utils/dom.js';
 import { activityView } from './views/activity-view.js';
+import { COMMENTS_PAGE_SIZE, CommentFilter, CommentSort, commentsView } from './views/comments-view.js';
 import { collectionPanel, entityHeader, footer, rangeFilter, viewTabs } from './views/dashboard-chrome.js';
 import { growthView } from './views/growth-view.js';
 import { overviewView } from './views/overview-view.js';
@@ -31,6 +34,7 @@ const DASHBOARD_VIEWS = Object.freeze([
   { key: ViewKey.OVERVIEW, label: 'Overview' },
   { key: ViewKey.ACTIVITY, label: 'Activity' },
   { key: ViewKey.POSTS, label: 'Posts' },
+  { key: ViewKey.COMMENTS, label: 'Comments' },
   { key: ViewKey.PEOPLE, label: 'People' },
   { key: ViewKey.GROWTH, label: 'Growth' },
 ]);
@@ -42,11 +46,21 @@ const DEFAULT_POSTS_QUERY = Object.freeze({
   limit: POSTS_PAGE_SIZE,
 });
 
+const DEFAULT_COMMENTS_QUERY = Object.freeze({
+  search: '',
+  filter: CommentFilter.ALL,
+  sort: CommentSort.REACTIONS,
+  limit: COMMENTS_PAGE_SIZE,
+});
+
+const EMPTY_LIST = Object.freeze([]);
+
 export class SidePanelController {
   #root;
   #bridge = new TabBridge((revision) => this.#handleRemoteChange(revision));
   #preferencesStore = new PreferencesStore();
   #historyStore = new HistoryStore();
+  #commentRunStore = new CommentRunStore();
   #preferences = null;
   #windowId = null;
   #tabId = null;
@@ -55,7 +69,9 @@ export class SidePanelController {
   #report = null;
   #history = [];
   #historyEntityId = null;
+  #commentRun = null;
   #postsQuery = { ...DEFAULT_POSTS_QUERY };
+  #commentsQuery = { ...DEFAULT_COMMENTS_QUERY };
   #refreshToken = 0;
   #refreshTimer = null;
   #deferredRenderTimer = null;
@@ -66,7 +82,11 @@ export class SidePanelController {
     stopAutoScroll: () => this.#sendToTab({ type: MessageType.STOP_AUTO_SCROLL }),
     resetCollection: () => this.#sendToTab({ type: MessageType.RESET_COLLECTION }),
     setBatchSize: (batchSize) => this.#updatePreferences({ batchSize }),
+    startCommentRun: () => this.#sendToTab({ type: MessageType.START_COMMENT_RUN, postCount: this.#preferences.commentPostCount }),
+    stopCommentRun: () => this.#stopCommentRun(),
+    setCommentPostCount: (commentPostCount) => this.#updatePreferences({ commentPostCount }),
     exportCsv: () => exportPostsCsv({ entity: this.#tabState.entity, report: this.#report }),
+    exportCommentsCsv: () => exportCommentsCsv({ entity: this.#tabState.entity, report: this.#report }),
     exportJson: () => exportReportJson({
       entity: this.#tabState.entity,
       report: this.#report,
@@ -103,7 +123,9 @@ export class SidePanelController {
   #selectTab(tabId) {
     this.#tabId = tabId;
     this.#tabState = null;
+    this.#commentRun = null;
     this.#postsQuery = { ...DEFAULT_POSTS_QUERY };
+    this.#commentsQuery = { ...DEFAULT_COMMENTS_QUERY };
 
     if (tabId === null) {
       this.#bridge.disconnect();
@@ -138,6 +160,12 @@ export class SidePanelController {
   }
 
   #handleStorageChange(changes, areaName) {
+    if (areaName === 'session') {
+      this.#handleCommentRunChange(changes[commentRunKeyFor(this.#tabId)]);
+
+      return;
+    }
+
     if (areaName !== 'local' || !this.#historyEntityId) {
       return;
     }
@@ -148,6 +176,20 @@ export class SidePanelController {
       this.#history = change.newValue ?? [];
       this.#render();
     }
+  }
+
+  #handleCommentRunChange(change) {
+    if (!change) {
+      return;
+    }
+
+    this.#commentRun = change.newValue ?? null;
+
+    if (this.#commentRun?.status === CommentRunStatus.FINISHED) {
+      this.#scheduleRefresh();
+    }
+
+    this.#render();
   }
 
   #scheduleRefresh() {
@@ -163,9 +205,22 @@ export class SidePanelController {
 
   async #refresh() {
     const token = ++this.#refreshToken;
-    const { status, tabState } = await this.#loadTabState(this.#tabId);
+    const tabId = this.#tabId;
+
+    const [{ status, tabState }, commentRun] = await Promise.all([
+      this.#loadTabState(tabId),
+      tabId === null ? null : this.#commentRunStore.loadRun(tabId),
+    ]);
 
     if (token !== this.#refreshToken) {
+      return;
+    }
+
+    this.#commentRun = commentRun;
+
+    if (this.#isWaitingForCommentRunPage(status)) {
+      this.#render();
+
       return;
     }
 
@@ -216,6 +271,10 @@ export class SidePanelController {
     }
   }
 
+  #isWaitingForCommentRunPage(status) {
+    return isCommentRunActive(this.#commentRun) && status !== PanelStatus.READY && this.#status === PanelStatus.READY;
+  }
+
   #rebuildReport() {
     const entity = this.#tabState?.entity;
 
@@ -237,6 +296,12 @@ export class SidePanelController {
     this.#refresh();
   }
 
+  async #stopCommentRun() {
+    await chrome.runtime.sendMessage({ type: MessageType.STOP_COMMENT_RUN, tabId: this.#tabId });
+
+    this.#refresh();
+  }
+
   #updatePreferences(patch) {
     this.#preferences = { ...this.#preferences, ...patch };
     this.#preferencesStore.save(this.#preferences);
@@ -250,6 +315,11 @@ export class SidePanelController {
 
   #updatePostsQuery(patch) {
     this.#postsQuery = { ...this.#postsQuery, ...patch };
+    this.#render();
+  }
+
+  #updateCommentsQuery(patch) {
+    this.#commentsQuery = { ...this.#commentsQuery, ...patch };
     this.#render();
   }
 
@@ -318,12 +388,23 @@ export class SidePanelController {
   }
 
   #buildDashboard() {
-    const { entity, posts, autoScroll, collection } = this.#tabState;
+    const { entity, posts, autoScroll, collection, commentTask } = this.#tabState;
+    const comments = this.#tabState.comments ?? EMPTY_LIST;
     const activeView = DASHBOARD_VIEWS.some((view) => view.key === this.#preferences.view) ? this.#preferences.view : ViewKey.OVERVIEW;
 
     return [
       entityHeader(entity),
-      collectionPanel({ postCount: posts.length, autoScroll, batchSize: this.#preferences.batchSize, actions: this.#actions }),
+      collectionPanel({
+        postCount: posts.length,
+        commentCount: comments.length,
+        commentTargetCount: selectCommentTargets(posts, comments, Infinity).length,
+        autoScroll,
+        commentRun: this.#commentRun,
+        commentTask: commentTask ?? null,
+        batchSize: this.#preferences.batchSize,
+        commentPostCount: this.#preferences.commentPostCount,
+        actions: this.#actions,
+      }),
       rangeFilter({ range: this.#preferences.range, report: this.#report, onSelect: (range) => this.#updatePreferences({ range }) }),
       viewTabs({ views: DASHBOARD_VIEWS, active: activeView, onSelect: (view) => this.#updatePreferences({ view }) }),
       h(
@@ -344,6 +425,14 @@ export class SidePanelController {
 
       case ViewKey.POSTS:
         return postsView({ report, entity, query: this.#postsQuery, onQueryChange: (patch) => this.#updatePostsQuery(patch) });
+
+      case ViewKey.COMMENTS:
+        return commentsView({
+          report,
+          query: this.#commentsQuery,
+          onQueryChange: (patch) => this.#updateCommentsQuery(patch),
+          onExport: this.#actions.exportCommentsCsv,
+        });
 
       case ViewKey.PEOPLE:
         return peopleView({ report, entity });

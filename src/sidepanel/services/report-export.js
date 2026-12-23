@@ -1,10 +1,15 @@
+import { commentsToCsv } from '../../shared/export/comments-csv.js';
 import { postsToCsv } from '../../shared/export/posts-csv.js';
 
 const UTF8_BOM = '\uFEFF';
 const FALLBACK_NAME = 'facebook';
 
 export function exportPostsCsv({ entity, report }) {
-  downloadFile(exportFileName(entity, 'csv'), `${UTF8_BOM}${postsToCsv(report.posts)}`, 'text/csv;charset=utf-8');
+  downloadFile(exportFileName(entity, 'posts', 'csv'), `${UTF8_BOM}${postsToCsv(report.posts)}`, 'text/csv;charset=utf-8');
+}
+
+export function exportCommentsCsv({ entity, report }) {
+  downloadFile(exportFileName(entity, 'comments', 'csv'), `${UTF8_BOM}${commentsToCsv(report.posts)}`, 'text/csv;charset=utf-8');
 }
 
 export function exportReportJson({ entity, report, history, sourceUrl }) {
@@ -27,6 +32,7 @@ export function exportReportJson({ entity, report, history, sourceUrl }) {
       busiestHour: report.busiestHour,
       busiestWeekday: report.busiestWeekday,
       uniqueAuthors: report.uniqueAuthors,
+      loadedCommentCount: report.loadedCommentCount,
       entityCommentCount: report.entityCommentCount,
     },
     highlights: {
@@ -35,6 +41,7 @@ export function exportReportJson({ entity, report, history, sourceUrl }) {
       mostShared: report.highlights.mostShared?.id ?? null,
     },
     commentActivity: report.commentActivity,
+    commentInsights: report.commentInsights,
     commenters: report.commenters,
     contentTypes: report.contentTypes,
     reactionMix: report.reactionMix,
@@ -45,10 +52,10 @@ export function exportReportJson({ entity, report, history, sourceUrl }) {
     posts: report.posts,
   };
 
-  downloadFile(exportFileName(entity, 'json'), JSON.stringify(exportDocument, null, 2), 'application/json');
+  downloadFile(exportFileName(entity, 'report', 'json'), JSON.stringify(exportDocument, null, 2), 'application/json');
 }
 
-function exportFileName(entity, extension) {
+function exportFileName(entity, contents, extension) {
   const base = (entity.slug ?? entity.name ?? FALLBACK_NAME)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
@@ -64,7 +71,7 @@ function exportFileName(entity, extension) {
     String(now.getMinutes()).padStart(2, '0'),
   ].join('');
 
-  return `fb-analytics-${base}-${stamp}.${extension}`;
+  return `fb-analytics-${base}-${contents}-${stamp}.${extension}`;
 }
 
 function downloadFile(fileName, content, mimeType) {

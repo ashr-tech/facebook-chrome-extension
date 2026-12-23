@@ -1,6 +1,6 @@
-import { AudienceKind, AutoScrollStopReason, EntityKind, PostType } from '../../shared/constants.js';
+import { AudienceKind, AutoScrollStopReason, CommentRunStopReason, EntityKind, PostType } from '../../shared/constants.js';
 import { CommentDelay, DateRange, Granularity } from '../../shared/analytics/report-builder.js';
-import { formatCount, formatDate, formatFullCount } from './format.js';
+import { formatCount, formatDate, formatFullCount, pluralize } from './format.js';
 
 export const POST_TYPE_LABELS = Object.freeze({
   [PostType.TEXT]: 'Text',
@@ -34,6 +34,13 @@ export const STOP_REASON_MESSAGES = Object.freeze({
   [AutoScrollStopReason.TIMEOUT]: 'Stopped after 10 minutes. Start again to keep loading.',
   [AutoScrollStopReason.STOPPED]: 'Loading stopped.',
   [AutoScrollStopReason.NAVIGATED]: 'Loading stopped because the tab moved to another page.',
+});
+
+const COMMENT_RUN_MESSAGES = Object.freeze({
+  [CommentRunStopReason.COMPLETED]: (run) => `Loaded comments from ${pluralize(run.postsCompleted, 'post')} • ${pluralize(run.commentsLoaded, 'new comment')}.`,
+  [CommentRunStopReason.STOPPED]: (run) => `Stopped loading comments after ${pluralize(run.postsCompleted, 'post')} • ${pluralize(run.commentsLoaded, 'new comment')}.`,
+  [CommentRunStopReason.NAVIGATED]: () => 'Stopped loading comments because the tab moved to another page.',
+  [CommentRunStopReason.STORAGE_FULL]: () => 'Stopped loading comments because there was too much data to carry between pages. Clear some posts and try again.',
 });
 
 export const COMMENT_DELAY_LABELS = Object.freeze({
@@ -71,6 +78,10 @@ export function formatAudience(audience) {
   const count = audience.exact ? formatFullCount(audience.count) : `≈ ${formatCount(audience.count)}`;
 
   return `${count} ${audienceNoun(audience.kind, audience.count)}`;
+}
+
+export function commentRunMessage(run) {
+  return COMMENT_RUN_MESSAGES[run?.stopReason]?.(run) ?? null;
 }
 
 export function periodNoun(granularity) {

@@ -4,10 +4,10 @@ import { REACTIONS } from '../../shared/facebook/reactions.js';
 import { h, replaceContent } from '../utils/dom.js';
 import { formatCount, formatDateTime, formatDuration, formatLongDateTime, formatMultiplier, pluralize } from '../utils/format.js';
 import { POST_TYPE_LABELS } from '../utils/labels.js';
-import { externalLink } from './components.js';
+import { commentRow } from './comment-row.js';
+import { externalLink, joinWithBullets, personLinks } from './components.js';
 
 const COMMENTS_SHOWN = 5;
-const UNKNOWN_PERSON = 'Unknown person';
 
 const expandedRows = new Set();
 
@@ -118,9 +118,13 @@ function commentSummary(post) {
     first && post.createdAt != null ? `First loaded comment ${formatDuration(first.createdAt - post.createdAt)} after posting` : null,
   ];
 
+  const hint = post.commentsCollectedAt != null
+    ? 'Every comment Facebook would show has been loaded.'
+    : 'Load comments above, or open this post’s comments on Facebook, to load more here.';
+
   return [
     h('p', null, parts.filter(Boolean).join(' • ')),
-    loaded.length === 0 ? h('p', { class: 'muted' }, 'Open this post’s comments on Facebook to load them here.') : null,
+    post.metrics?.comments > 0 ? h('p', { class: 'muted' }, hint) : null,
   ];
 }
 
@@ -135,42 +139,8 @@ function commentList(post) {
 
   return [
     post.loadedComments.length > COMMENTS_SHOWN ? h('p', { class: 'muted' }, `The ${COMMENTS_SHOWN} loaded comments with the most reactions`) : null,
-    h('ul', { class: 'comment-list' }, comments.map((comment) => commentRow(comment, post))),
+    h('ul', { class: 'comment-list' }, comments.map((comment) => commentRow(comment, { post }))),
   ];
-}
-
-function commentRow(comment, post) {
-  const delay = post.createdAt != null ? comment.createdAt - post.createdAt : null;
-
-  const meta = [
-    personLinks([comment.author]),
-    formatDateTime(comment.createdAt),
-    delay != null && delay >= 0 ? `${formatDuration(delay)} after posting` : null,
-    comment.depth > 0 ? 'Reply' : null,
-  ];
-
-  const stats = [
-    comment.reactions > 0 ? pluralize(comment.reactions, 'reaction') : null,
-    comment.replies > 0 ? pluralize(comment.replies, 'reply', 'replies') : null,
-  ].filter(Boolean);
-
-  return h(
-    'li',
-    { class: 'comment-row' },
-    h('p', { class: 'comment-meta' }, joinWithBullets(meta)),
-    h('p', { class: comment.text ? 'comment-text' : 'comment-text is-empty' }, comment.text || 'No text, likely a sticker or photo'),
-    stats.length > 0 ? h('p', { class: 'comment-stats' }, stats.join(' • ')) : null,
-  );
-}
-
-function personLinks(people) {
-  return people.map((person, index) => [index > 0 ? ', ' : null, externalLink(person.url, person.name || UNKNOWN_PERSON)]);
-}
-
-function joinWithBullets(parts) {
-  return parts
-    .filter((part) => part != null)
-    .flatMap((part, index) => (index === 0 ? [part] : [' • ', part]));
 }
 
 function metric(icon, value, noun) {

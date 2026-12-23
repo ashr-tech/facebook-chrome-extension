@@ -1,7 +1,5 @@
 import { REACTIONS } from '../facebook/reactions.js';
-
-const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
-const NEEDS_QUOTES = /[",\r\n]/;
+import { toCsv } from './csv.js';
 
 const COLUMNS = Object.freeze([
   { header: 'post_id', read: (post) => post.id },
@@ -25,22 +23,5 @@ const COLUMNS = Object.freeze([
 ]);
 
 export function postsToCsv(posts) {
-  const header = COLUMNS.map((column) => column.header).join(',');
-  const rows = posts.map((post) => COLUMNS.map((column) => toCell(column.read(post))).join(','));
-
-  return [header, ...rows].join('\r\n');
-}
-
-function toCell(value) {
-  if (value == null) {
-    return '';
-  }
-
-  if (typeof value === 'number') {
-    return String(value);
-  }
-
-  const text = FORMULA_TRIGGER.test(value) ? `'${value}` : String(value);
-
-  return NEEDS_QUOTES.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  return toCsv(COLUMNS, posts);
 }

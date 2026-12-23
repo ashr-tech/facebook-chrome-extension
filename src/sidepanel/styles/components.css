@@ -134,6 +134,11 @@
   min-width: 0;
 }
 
+.select:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -216,9 +221,9 @@
 }
 
 .tab {
-  flex: none;
+  flex: 1 0 auto;
   min-height: 34px;
-  padding: 0 8px;
+  padding: 0 6px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -628,6 +633,26 @@
   gap: 2px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
+}
+
+.comment-list.card {
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.comment-list.card > .comment-row:first-child,
+.card > .comment-list > .comment-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.comment-context {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .comment-meta,

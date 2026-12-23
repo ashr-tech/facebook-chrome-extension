@@ -1,7 +1,7 @@
 import { h } from '../utils/dom.js';
 import { formatCount } from '../utils/format.js';
 import { POST_TYPE_LABELS } from '../utils/labels.js';
-import { emptyState } from './components.js';
+import { emptyState, selectControl } from './components.js';
 import { postRow } from './post-row.js';
 
 export const POSTS_PAGE_SIZE = 30;
@@ -107,12 +107,4 @@ function filterPosts(posts, query) {
 
     return haystack.includes(needle);
   });
-}
-
-function selectControl({ label, focusKey, value, options, onChange }) {
-  return h(
-    'select',
-    { class: 'select', 'aria-label': label, dataset: { focusKey }, onChange: (event) => onChange(event.target.value) },
-    options.map((option) => h('option', { value: option.value, selected: option.value === value }, option.label)),
-  );
 }

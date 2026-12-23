@@ -59,6 +59,12 @@ export class PageSession {
     return match ? this.#withCategory(match) : null;
   }
 
+  entityById(entityId) {
+    const entity = this.#entities.get(entityId);
+
+    return entity ? this.#withCategory(entity) : null;
+  }
+
   postsFor(entity) {
     return [...this.#posts.values()].filter((post) => postBelongsToEntity(post, entity));
   }
@@ -67,6 +73,62 @@ export class PageSession {
     const postIds = new Set(posts.map((post) => post.id));
 
     return [...this.#comments.values()].filter((comment) => postIds.has(comment.postId));
+  }
+
+  commentCountFor(postId) {
+    let count = 0;
+
+    for (const comment of this.#comments.values()) {
+      if (comment.postId === postId) {
+        count += 1;
+      }
+    }
+
+    return count;
+  }
+
+  markCommentsCollected(postId, collectedAt = Date.now()) {
+    const post = this.#posts.get(postId);
+
+    if (!post) {
+      return;
+    }
+
+    this.#posts.set(postId, { ...post, commentsCollectedAt: collectedAt });
+    this.#revision += 1;
+  }
+
+  snapshot(entity) {
+    const posts = entity ? this.postsFor(entity) : [...this.#posts.values()];
+
+    return {
+      posts,
+      comments: this.commentsFor(posts),
+      entities: [...this.#entities.values()],
+      pageCategories: [...this.#pageCategories],
+      responsesParsed: this.#responsesParsed,
+    };
+  }
+
+  restore(snapshot) {
+    for (const post of snapshot.posts ?? []) {
+      this.#posts.set(post.id, post);
+    }
+
+    for (const comment of snapshot.comments ?? []) {
+      this.#comments.set(comment.id, comment);
+    }
+
+    for (const entity of snapshot.entities ?? []) {
+      this.#entities.set(entity.id, entity);
+    }
+
+    for (const [pageId, category] of snapshot.pageCategories ?? []) {
+      this.#pageCategories.set(pageId, category);
+    }
+
+    this.#responsesParsed += snapshot.responsesParsed ?? 0;
+    this.#revision += 1;
   }
 
   stats() {

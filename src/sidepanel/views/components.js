@@ -1,5 +1,7 @@
 import { h } from '../utils/dom.js';
 
+const UNKNOWN_PERSON = 'Unknown person';
+
 export function hero({ value, label, note }) {
   return h(
     'section',
@@ -74,6 +76,24 @@ export function segmented({ label, options, value, onSelect }) {
   );
 }
 
+export function selectControl({ label, focusKey, value, options, onChange }) {
+  return h(
+    'select',
+    { class: 'select', 'aria-label': label, dataset: { focusKey }, onChange: (event) => onChange(event.target.value) },
+    options.map((option) => h('option', { value: option.value, selected: option.value === value }, option.label)),
+  );
+}
+
 export function externalLink(href, label) {
   return href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, label) : label;
+}
+
+export function personLinks(people) {
+  return people.map((person, index) => [index > 0 ? ', ' : null, externalLink(person.url, person.name || UNKNOWN_PERSON)]);
+}
+
+export function joinWithBullets(parts) {
+  return parts
+    .filter((part) => part != null)
+    .flatMap((part, index) => (index === 0 ? [part] : [' • ', part]));
 }

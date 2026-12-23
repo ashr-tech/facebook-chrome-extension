@@ -1,6 +1,7 @@
 import { isEntityActor } from '../facebook/entity-matching.js';
 import { REACTIONS } from '../facebook/reactions.js';
 import { DAY_MS, addDays, mondayBasedWeekday, startOfDay, startOfWeek, toDayKey } from '../time.js';
+import { analyzeComments } from './comment-insights.js';
 
 export const DateRange = Object.freeze({
   ALL: 'all',
@@ -98,7 +99,9 @@ export function buildReport({ entity, posts, comments = [], range = DateRange.AL
     authors: buildAuthors(inRange),
     uniqueAuthors: new Set(inRange.map((post) => post.authors[0]?.id).filter(Boolean)).size,
     commentActivity: buildCommentActivity(audienceComments, inRange),
+    commentInsights: analyzeComments(audienceComments),
     commenters: buildCommenters(audienceComments),
+    loadedCommentCount: loadedComments.length,
     entityCommentCount: loadedComments.length - audienceComments.length,
     hashtags: buildHashtags(inRange),
     posts: inRange,
