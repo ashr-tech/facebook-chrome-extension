@@ -427,12 +427,7 @@ export class SidePanelController {
         return postsView({ report, entity, query: this.#postsQuery, onQueryChange: (patch) => this.#updatePostsQuery(patch) });
 
       case ViewKey.COMMENTS:
-        return commentsView({
-          report,
-          query: this.#commentsQuery,
-          onQueryChange: (patch) => this.#updateCommentsQuery(patch),
-          onExport: this.#actions.exportCommentsCsv,
-        });
+        return commentsView({ report, query: this.#commentsQuery, onQueryChange: (patch) => this.#updateCommentsQuery(patch) });
 
       case ViewKey.PEOPLE:
         return peopleView({ report, entity });

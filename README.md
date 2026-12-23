@@ -13,7 +13,7 @@ A Chrome extension that analyzes the Facebook page or group open in the current 
 - **Date range** filter (all collected • 7 • 30 • 90 days) that scopes every number and chart.
 - **Load more posts** scrolls the feed for you until the requested number of new posts has loaded, the feed ends, or 10 minutes pass.
 - **Load comments** opens the top 5, 10, 25 or 50 most-discussed posts one after another in the same tab, scrolls through each comment list and opens reply threads, then returns to the page with everything it collected. Stop it at any time.
-- **Export** the posts in the selected range as CSV (opens in Excel or Google Sheets), their loaded comments as a second CSV from the Comments tab, or the whole report as JSON.
+- **Export** the posts in the selected range as CSV (opens in Excel or Google Sheets), their loaded comments as a second CSV, or the whole report as JSON.
 - Every chart has a table view, keyboard navigation and tooltips. Light and dark mode follow your system setting.
 
 ## Install

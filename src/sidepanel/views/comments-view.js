@@ -51,7 +51,7 @@ const SORTERS = Object.freeze({
 const FIRST_SUPPLEMENTARY_CODE_POINT = 0x10000;
 const EMOJI_PRESENTATION = String.fromCodePoint(0xfe0f);
 
-export function commentsView({ report, query, onQueryChange, onExport }) {
+export function commentsView({ report, query, onQueryChange }) {
   if (report.loadedCommentCount === 0) {
     return [
       emptyState({
@@ -83,7 +83,7 @@ export function commentsView({ report, query, onQueryChange, onExport }) {
       ? commentListCard({ title: 'Questions people ask', subtitle: 'Comments that ask something, most liked first', comments: insights.topQuestions, postsById })
       : null,
     sectionHeading('All comments'),
-    allComments({ report, postsById, query, onQueryChange, onExport }),
+    allComments({ report, postsById, query, onQueryChange }),
   ];
 }
 
@@ -146,7 +146,7 @@ function emojiCard(emoji) {
   });
 }
 
-function allComments({ report, postsById, query, onQueryChange, onExport }) {
+function allComments({ report, postsById, query, onQueryChange }) {
   const comments = report.posts.flatMap((post) => post.loadedComments);
   const matching = filterComments(comments, postsById, query).sort(SORTERS[query.sort] ?? SORTERS[CommentSort.REACTIONS]);
   const visible = matching.slice(0, query.limit);
@@ -178,7 +178,6 @@ function allComments({ report, postsById, query, onQueryChange, onExport }) {
         options: SORT_OPTIONS,
         onChange: (sort) => onQueryChange({ sort, limit: COMMENTS_PAGE_SIZE }),
       }),
-      h('button', { type: 'button', class: 'button', onClick: onExport }, 'Export comments CSV'),
     ),
     h('p', { class: 'muted', role: 'status' }, `Showing ${formatCount(visible.length)} of ${formatCount(matching.length)} matching comments`),
     visible.length > 0

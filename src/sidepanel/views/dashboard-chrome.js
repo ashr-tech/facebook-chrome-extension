@@ -107,6 +107,7 @@ export function collectionPanel({
       'div',
       { class: 'toolbar' },
       h('button', { type: 'button', class: 'button', disabled: postCount === 0, onClick: actions.exportCsv }, 'Export posts CSV'),
+      h('button', { type: 'button', class: 'button', disabled: commentCount === 0, onClick: actions.exportCommentsCsv }, 'Export comments CSV'),
       h('button', { type: 'button', class: 'button', disabled: postCount === 0, onClick: actions.exportJson }, 'Export JSON'),
       h('button', { type: 'button', class: 'button', disabled: postCount === 0 || isBusy, title: 'Clear collected posts and comments', onClick: actions.resetCollection }, 'Clear'),
     ),
