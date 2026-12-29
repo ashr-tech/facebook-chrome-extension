@@ -1,6 +1,28 @@
 # Page & Group Analytics for Facebook
 
+![Page & Group Analytics for Facebook](docs/banner.png)
+
 A Chrome extension that analyzes the Facebook page or group open in the current tab. It reads the data Facebook already sends to your browser and turns it into engagement, activity, content and audience analytics in Chrome's side panel.
+
+It works in every Facebook language, needs no account or API key of its own, and keeps what it collects in your browser.
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Install](#install)
+- [Usage](#usage)
+- [Exports](#exports)
+- [How it works](#how-it-works)
+- [Permissions](#permissions)
+- [Privacy](#privacy)
+- [Limitations](#limitations)
+- [Troubleshooting](#troubleshooting)
+- [Project structure](#project-structure)
+- [Development](#development)
+- [Responsible use](#responsible-use)
+- [Name and trademarks](#name-and-trademarks)
+- [License](#license)
 
 ## Features
 
@@ -16,14 +38,90 @@ A Chrome extension that analyzes the Facebook page or group open in the current 
 - **Export** the posts in the selected range as CSV (opens in Excel or Google Sheets), their loaded comments as a second CSV, or the whole report as JSON.
 - Every chart has a table view, keyboard navigation and tooltips. Light and dark mode follow your system setting.
 
+## Requirements
+
+- Google Chrome 116 or newer.
+- A Facebook account signed in on `www.facebook.com` or `web.facebook.com`.
+- Node.js 20 or newer, only if you want to run the tests.
+
 ## Install
 
-1. Open `chrome://extensions` in Chrome 116 or newer.
-2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked** and choose this folder (the one that contains `manifest.json`).
-4. Pin the extension, open a Facebook page or group, and click the extension icon to open the side panel.
+1. Get the code. Either clone it:
 
-Tabs that were already open before installing are reached automatically. If the panel asks you to reload the tab, reload it once.
+   ```bash
+   git clone https://github.com/ashr-tech/facebook-chrome-extension.git
+   ```
+
+   or, on GitHub, click **Code** → **Download ZIP** and unzip it.
+
+2. Open `chrome://extensions` in Chrome.
+3. Turn on **Developer mode** (top right).
+4. Click **Load unpacked** and choose the folder that contains `manifest.json`.
+5. Pin the extension, open a Facebook page or group, and click the extension icon to open the side panel.
+
+Tabs that were already open before installing are reached automatically. If the panel says **Reload this tab to start**, reload it once.
+
+### Update
+
+1. Run `git pull` in the folder, or download the ZIP again and replace the folder's contents.
+2. Click the reload icon on the extension card in `chrome://extensions`.
+3. Reload any open Facebook tabs.
+
+## Usage
+
+1. **Open a page or group.** For example `facebook.com/yourpage` or `facebook.com/groups/yourgroup`. The home feed, Watch, Marketplace and other Facebook sections are not analyzed.
+2. **Open the panel.** Click the extension icon. The panel names the page or group, and starts collecting the posts Facebook has loaded.
+3. **Collect more posts.** Scroll the feed yourself, or pick **+25**, **+50**, **+100** or **+250 posts** and press **Load more posts**. Press **Stop loading** to end early.
+4. **Collect comments.** Pick **Top 5**, **10**, **25** or **50 posts** and press **Load comments**. The tab opens each of the most-discussed posts in turn and comes back to the page when it is done. Leave the tab alone while it runs, or press **Stop loading comments** to end early.
+5. **Pick a date range.** Choose all collected posts, or the last 7, 30 or 90 days. Every tab, chart and export follows it.
+6. **Read the tabs.** Overview, Activity, Posts, Comments, People and Growth. Each chart has a **Table** button that shows its numbers.
+7. **Export.** Use **Export posts CSV**, **Export comments CSV** or **Export JSON** in the collection card.
+
+Collected posts belong to the tab. Reloading the tab, or pressing **Clear**, starts over. The panel remembers your date range, batch sizes and last tab.
+
+## Exports
+
+Files are named `fb-analytics-<page>-<contents>-<YYYYMMDD-HHmm>.<csv|json>`, for example `fb-analytics-acme-posts-20261229-1405.csv`.
+
+CSV files are UTF-8 with a byte order mark, so Excel shows every language correctly. Text that starts with `=`, `+`, `-`, `@`, a tab or a line break is prefixed with `'`, so spreadsheets never run it as a formula. Times are in UTC, in ISO 8601 format.
+
+### Posts CSV
+
+One row per post in the selected date range.
+
+| Column | Contents |
+| --- | --- |
+| `post_id` | Facebook's post ID |
+| `url` | Link to the post |
+| `created_at` | When the post was published |
+| `author_name`, `author_id`, `author_url` | Who posted it |
+| `type` | `text`, `photo`, `album`, `video`, `reel`, `link`, `share`, `event`, `poll` or `other` |
+| `reactions`, `comments`, `shares` | Facebook's totals for the post |
+| `engagement` | Reactions + comments + shares |
+| `comments_loaded` | Comments of this post the extension has collected |
+| `reactions_like` … `reactions_angry`, `reactions_other` | Reactions by type: like, love, care, haha, wow, sad, angry and other |
+| `hashtags` | Hashtags in the post, separated by spaces |
+| `text` | The post's text, up to 2,000 characters |
+
+### Comments CSV
+
+One row per collected comment or reply, for the posts in the selected date range.
+
+| Column | Contents |
+| --- | --- |
+| `comment_id`, `post_id` | The comment and the post it belongs to |
+| `comment_url` | Link that opens the comment on Facebook |
+| `created_at` | When it was written |
+| `author_name`, `author_id`, `author_url` | Who wrote it |
+| `is_reply` | `1` for a reply to another comment, `0` for a comment on the post |
+| `reactions`, `replies` | Reactions on the comment and replies to it |
+| `mentions` | People tagged in it, separated by `; ` |
+| `post_text` | The first 200 characters of the post |
+| `text` | The comment's text |
+
+### JSON report
+
+The whole report for the selected date range: `generatedAt`, `sourceUrl`, `entity` (the page or group), `range`, `window`, `coverage`, `summary` (totals, averages, engagement rate, best and busiest times), `highlights`, `commentActivity`, `commentInsights`, `commenters`, `contentTypes`, `reactionMix`, `hashtags`, `authors`, `timeline`, `audienceHistory` and every `posts` entry with its loaded comments.
 
 ## How it works
 
@@ -40,13 +138,29 @@ Facebook's web app loads feed data as GraphQL responses. The extension reads tho
 
 During **Load comments**, the content script on each post scrolls the comment list and clicks "View replies" buttons. It finds them by their place in the page, not their wording, so it works in any language. The collected posts and comments travel between pages through `chrome.storage.session` and come back when the tab returns to the page.
 
-Engagement is reactions + comments + shares. Engagement rate is average engagement per post divided by followers or members. Times use your computer's time zone.
+### How the numbers are worked out
+
+- **Engagement** is reactions + comments + shares.
+- **Engagement rate** is average engagement per post divided by followers or members.
+- **Best hour and day** compare the average engagement of posts published at each hour or weekday. **Busiest** counts posts or comments.
+- **Comment speed** is the time between a post going up and each of its loaded comments.
+- **Growth** compares the follower or member count saved on each day you opened the page or group.
+- Times use your computer's time zone in the panel, and UTC in exports.
+
+## Permissions
+
+| Permission | Why it is needed |
+| --- | --- |
+| `sidePanel` | Shows the dashboard in Chrome's side panel. |
+| `storage` | Saves the daily audience history and panel preferences in `chrome.storage.local`, and carries a **Load comments** run between page loads in `chrome.storage.session`. |
+| `scripting` | Reaches Facebook tabs that were already open when the extension was installed or updated, so they do not need a reload. |
+| `www.facebook.com`, `web.facebook.com` | Reads the data Facebook sends to those pages. The extension runs nowhere else. |
 
 ## Privacy
 
-- Nothing leaves your browser. The extension makes no network requests of its own.
+- Nothing leaves your browser. The extension makes no network requests of its own and has no server.
 - Collected posts and comments live only in the tab's memory and are cleared when the tab reloads or you press **Clear**. During **Load comments** they are also kept in `chrome.storage.session`, which lives in memory only, and are removed when the run ends or the tab closes.
-- Only the daily follower or member count of pages and groups you open is stored, in `chrome.storage.local`.
+- Only the daily follower or member count of pages and groups you open, and your panel preferences, are stored, in `chrome.storage.local`. Removing the extension deletes them.
 - It runs only on `www.facebook.com` and `web.facebook.com`.
 
 ## Limitations
@@ -60,6 +174,40 @@ Engagement is reactions + comments + shares. Engagement rate is average engageme
 - Large audiences are rounded by Facebook (for example `107M`). Group member counts are exact when Facebook provides them.
 - Facebook changes its internal data format from time to time. Parsing is isolated in `src/shared/facebook/` so it can be updated in one place.
 
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| **Reload this tab to start** | The tab was open before the extension was installed or updated. Reload it once. |
+| **Choose a page or group** | The tab shows Facebook, but not a page or group: for example the home feed, Watch, Marketplace or a single photo. Open the page or group itself. |
+| **Reading this page** stays on | Facebook has not sent the page details yet. Scroll a little, or reload the tab. |
+| No posts after opening a page | Scroll the feed a little so Facebook loads posts, or press **Load more posts**. |
+| **Load more posts** stops early | It stops when the feed ends, when no new posts arrive for a while, or after 10 minutes. Press it again to continue. |
+| **Load comments** skips comments | It stops at 500 comments or 3 minutes per post, and only sees comments in Facebook's "Most relevant" order. |
+| "Extension context invalidated" in the tab's console | The extension was reloaded while the tab was open. Reload the Facebook tab. |
+| Numbers changed after a reload | Collected posts are kept per tab and start over when the tab reloads. Export first if you need them. |
+
+## Project structure
+
+```text
+.
+├── manifest.json              Extension manifest (Manifest V3)
+├── icons/                     Toolbar and store icons
+├── docs/                      Images for this README
+├── src/
+│   ├── injected/              Network hook that runs inside the Facebook page
+│   ├── content/               Content script: collection, auto-scroll, comment loader
+│   ├── background/            Service worker and Load comments coordinator
+│   ├── shared/
+│   │   ├── facebook/          Response parsers, URL routing, count parsing
+│   │   ├── analytics/         Report and comment insights
+│   │   ├── collection/        Choosing posts for Load comments
+│   │   ├── export/            CSV writers
+│   │   └── storage/           Audience history and comment run stores
+│   └── sidepanel/             Dashboard: views, charts, styles
+└── tests/                     Unit tests and response fixtures
+```
+
 ## Development
 
 ```bash
@@ -69,3 +217,23 @@ npm test
 Runs the unit tests with Node's built-in test runner (Node 20 or newer, no dependencies). The fixtures in `tests/fixtures/` mirror the structure of Facebook's responses.
 
 After changing files, click the reload icon on the extension card in `chrome://extensions`, then reload the Facebook tab.
+
+Where to look when debugging:
+
+- **Side panel**: right-click inside the panel and choose **Inspect**.
+- **Service worker**: click **service worker** on the extension card in `chrome://extensions`.
+- **Content script and network hook**: open DevTools on the Facebook tab.
+
+## Responsible use
+
+Use the extension on pages and groups you manage, or have a right to study. Exports can contain names, profile links and comments of real people: follow Facebook's terms and the privacy laws that apply to you when you store or share them.
+
+## Name and trademarks
+
+Facebook and Meta are trademarks of Meta Platforms, Inc. This project is not affiliated with, endorsed by or sponsored by Meta.
+
+The license lets you use, change and share the code, but not the names of its authors. The names Ashr Technology and its contributors may not be used to endorse or promote products built from this code without written permission.
+
+## License
+
+[BSD 3-Clause](LICENSE) • Copyright (c) 2026, Ashr Technology
